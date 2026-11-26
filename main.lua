@@ -15,6 +15,7 @@ local SPEED=9999
 local flightConnection
 local flightModel
 local ghostOn=false
+local leafAutoOn=false
 
 local function ui(c,p)
  local o=Instance.new(c)
@@ -157,7 +158,7 @@ end
 -- SPEED TRACK
 local speedBody=makeDrawer("SPEED TRACK",1,75)
 local speedBox=textbox(speedBody,tostring(SPEED))
-local speedInfo=label(speedBody,"Velocidade compartilhada com Leaf e Golden")
+label(speedBody,"Velocidade compartilhada com Leaf e Golden")
 
 speedBox.FocusLost:Connect(function()
  SPEED=math.clamp(math.floor(tonumber(speedBox.Text) or SPEED),0,9999)
@@ -165,7 +166,7 @@ speedBox.FocusLost:Connect(function()
 end)
 
 -- LEAF
-local leafBody=makeDrawer("LEAF",2,190)
+local leafBody=makeDrawer("LEAF",2,250)
 local leafCount=label(leafBody,"Quantas Leaf no mapa: 0")
 
 local leafSpeed=textbox(leafBody,tostring(SPEED))
@@ -180,6 +181,8 @@ end)
 local leafControls=ui("Frame",{Parent=leafBody,Size=UDim2.new(1,0,0,29),BackgroundTransparency=1})
 local search=btn(leafControls,"PROCURAR",UDim2.new(.58,-3,1,0),UDim2.new(),Color3.fromRGB(190,105,10))
 local stop=btn(leafControls,"PARAR",UDim2.new(.42,-3,1,0),UDim2.new(.58,3,0,0),Color3.fromRGB(170,40,20))
+
+local leafAutoBtn=btn(leafBody,"LEAF AUTO TP: OFF",UDim2.new(1,0,0,30),UDim2.new(),Color3.fromRGB(170,40,20))
 
 local leafList=ui("ScrollingFrame",{
  Parent=leafBody,Size=UDim2.new(1,0,0,100),
@@ -270,7 +273,68 @@ local function refreshLeaves()
 end
 
 search.MouseButton1Click:Connect(refreshLeaves)
-stop.MouseButton1Click:Connect(stopFlight)
+stop.MouseButton1Click:Connect(function()
+ leafAutoOn=false
+ leafAutoBtn.Text="LEAF AUTO TP: OFF"
+ leafAutoBtn.BackgroundColor3=Color3.fromRGB(170,40,20)
+ stopFlight()
+end)
+
+leafAutoBtn.MouseButton1Click:Connect(function()
+ leafAutoOn=not leafAutoOn
+ leafAutoBtn.Text="LEAF AUTO TP: "..(leafAutoOn and "ON" or "OFF")
+ leafAutoBtn.BackgroundColor3=leafAutoOn and Color3.fromRGB(35,145,85) or Color3.fromRGB(170,40,20)
+
+ if leafAutoOn then
+  ghostOn=false
+  ghostBtn.Text="PEGAR GHOST: OFF"
+  ghostBtn.BackgroundColor3=Color3.fromRGB(170,40,20)
+
+  task.spawn(function()
+   while leafAutoOn and running do
+    local leaves=getLeaves()
+    leafCount.Text="Quantas Leaf no mapa: "..#leaves
+    local target=leaves[1]
+
+    if not target then
+     stopFlight()
+     task.wait(.25)
+    else
+     if not flyTo(target,2) then
+      leafAutoOn=false
+      leafAutoBtn.Text="LEAF AUTO TP: OFF"
+      leafAutoBtn.BackgroundColor3=Color3.fromRGB(170,40,20)
+      break
+     end
+
+     while leafAutoOn and running and flightConnection do
+      task.wait(.25)
+     end
+
+     while leafAutoOn and running and target.Parent do
+      local stillAvailable=false
+      for _,leaf in ipairs(getLeaves()) do
+       if leaf==target then
+        stillAvailable=true
+        break
+       end
+      end
+      if not stillAvailable then break end
+      task.wait(.25)
+     end
+
+     if leafAutoOn then
+      stopFlight()
+      refreshLeaves()
+      task.wait(.1)
+     end
+    end
+   end
+  end)
+ end
+
+ if not leafAutoOn then stopFlight() end
+end)
 
 -- GOLDEN TURKEY
 local turkeyBody=makeDrawer("GOLDEN TURKEY",3,126)
@@ -318,6 +382,10 @@ ghostBtn.MouseButton1Click:Connect(function()
   return
  end
 
+ leafAutoOn=false
+ leafAutoBtn.Text="LEAF AUTO TP: OFF"
+ leafAutoBtn.BackgroundColor3=Color3.fromRGB(170,40,20)
+
  task.spawn(function()
   while ghostOn and running do
    local folder=scanTurkey()
@@ -358,6 +426,75 @@ task.spawn(function()
  end
 end)
 
+-- INSPETOR DO CARRO
+local inspectBody=makeDrawer("INSPETOR DO CARRO",4,165)
+local inspectInfo=ui("TextLabel",{
+ Parent=inspectBody,Size=UDim2.new(1,0,0,160),
+ BackgroundColor3=Color3.fromRGB(45,45,45),
+ TextColor3=Color3.new(1,1,1),
+ TextSize=11,Font=Enum.Font.Gotham,
+ TextXAlignment=Enum.TextXAlignment.Left,
+ TextYAlignment=Enum.TextYAlignment.Top,
+ TextWrapped=true
+})
+
+local lastSpeed=0
+local lastTime=os.clock()
+local lastVehicle
+
+task.spawn(function()
+ while running do
+  local vehicle=getVehicle()
+  if vehicle then
+   local seat=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+   seat=seat and seat.SeatPart
+   local root=vehicle.PrimaryPart or seat
+   if not root then
+    root=vehicle:FindFirstChildWhichIsA("BasePart",true)
+   end
+
+   if root then
+    local velocity=root.AssemblyLinearVelocity
+    local speed=velocity.Magnitude
+    local now=os.clock()
+    local dt=math.max(now-lastTime,.001)
+
+    if vehicle~=lastVehicle then
+     lastSpeed=speed
+     lastVehicle=vehicle
+    end
+
+    local acceleration=(speed-lastSpeed)/dt
+    lastSpeed=speed
+    lastTime=now
+
+    local pos=vehicle:GetPivot().Position
+    local _,yaw,_=vehicle:GetPivot():ToOrientation()
+    local parts=0
+    for _,v in ipairs(vehicle:GetDescendants()) do
+     if v:IsA("BasePart") then parts+=1 end
+    end
+
+    inspectInfo.Text=string.format(
+     "CARRO: %s\nVELOCIDADE: %.1f studs/s\nKM/H estimado: %.1f\nACELERAÇÃO: %.1f studs/s²\nPOSIÇÃO: %.1f, %.1f, %.1f\nROTAÇÃO Y: %.1f°\nVELOCIDADE ANGULAR: %.1f\nMASSA: %.1f\nPEÇAS: %d",
+     vehicle.Name,speed,speed*1.008,acceleration,
+     pos.X,pos.Y,pos.Z,math.deg(yaw),
+     root.AssemblyAngularVelocity.Magnitude,
+     root.AssemblyMass,parts
+    )
+   else
+    inspectInfo.Text="Veículo encontrado, mas sem peça principal."
+   end
+  else
+   inspectInfo.Text="Entre em um veículo para inspecionar."
+   lastVehicle=nil
+   lastSpeed=0
+   lastTime=os.clock()
+  end
+  task.wait(.2)
+ end
+end)
+
 -- RODAPÉ E CONTROLES
 line(main,main.AbsoluteSize.Y-68)
 local close=btn(main,"X",UDim2.fromOffset(30,30),UDim2.new(0,14,1,-42),Color3.fromRGB(190,40,20))
@@ -378,20 +515,18 @@ local float=ui("TextButton",{
 corner(float,7)
 ui("UIStroke",{Parent=float,Color=Color3.fromRGB(30,190,100),Thickness=2,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
 
-local minimized=false
 mini.MouseButton1Click:Connect(function()
- minimized=true
  outer.Visible=false
 end)
 
 float.MouseButton1Click:Connect(function()
- minimized=false
  outer.Visible=true
 end)
 
 close.MouseButton1Click:Connect(function()
  running=false
  ghostOn=false
+ leafAutoOn=false
  stopFlight()
  G:Destroy()
 end)
