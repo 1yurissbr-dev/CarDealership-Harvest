@@ -1,28 +1,28 @@
 
 if not game:IsLoaded() then game.Loaded:Wait() end
 
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local LP = Players.LocalPlayer
+local Players=game:GetService("Players")
+local RunService=game:GetService("RunService")
+local LP=Players.LocalPlayer
 
-local G = Instance.new("ScreenGui")
-G.Name = "CarDealership"
-G.ResetOnSpawn = false
-G.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+local G=Instance.new("ScreenGui")
+G.Name="CarDealership"
+G.ResetOnSpawn=false
+G.Parent=(gethui and gethui()) or game:GetService("CoreGui")
 
-local running = true
-local SPEED = 9999
+local running=true
+local SPEED=9999
 local flightConnection
 local flightModel
 
 local function new(c,p)
-	local o = Instance.new(c)
+	local o=Instance.new(c)
 	for k,v in pairs(p) do o[k]=v end
 	return o
 end
 
 local function frame(p,s,pos,col)
-	local f = new("Frame",{
+	local f=new("Frame",{
 		Parent=p,Size=s,Position=pos,
 		BackgroundColor3=col,BorderSizePixel=0
 	})
@@ -166,7 +166,7 @@ end
 
 drawer("SPEED TRACK",{"Velocidade","Quantos ir","INICIAR/PARAR"})
 
--- GAVETA LEAF
+-- LEAF
 local leafDrawer=Instance.new("Frame",content)
 leafDrawer.Size=UDim2.new(1,0,0,34)
 leafDrawer.BackgroundTransparency=1
@@ -183,23 +183,25 @@ leafBody.Size=UDim2.new(1,0,0,0)
 leafBody.BackgroundTransparency=1
 leafBody.Visible=false
 
+-- QUANTIDADE DE LEAF
 local leafCount=new("TextLabel",{
 	Parent=leafBody,
-	Size=UDim2.new(1,0,0,23),
-	BackgroundTransparency=1,
-	Text="Leaf no mapa: 0",
+	Size=UDim2.new(1,0,0,28),
+	BackgroundColor3=Color3.fromRGB(55,45,35),
+	Text="Quantas Leaf no mapa: 0",
 	TextColor3=Color3.new(1,1,1),
 	TextSize=11,
 	Font=Enum.Font.Gotham,
 	TextXAlignment=Enum.TextXAlignment.Left
 })
 
+-- VELOCIDADE DE TP
 local speedBox=new("TextBox",{
 	Parent=leafBody,
 	Size=UDim2.new(1,0,0,28),
 	BackgroundColor3=Color3.fromRGB(55,45,35),
 	TextColor3=Color3.new(1,1,1),
-	PlaceholderText="Velocidade do voo (0 a 9999)",
+	PlaceholderText="Velocidade de TP",
 	Text=tostring(SPEED),
 	TextSize=11,
 	ClearTextOnFocus=false
@@ -220,9 +222,19 @@ local controls=Instance.new("Frame",leafBody)
 controls.Size=UDim2.new(1,0,0,29)
 controls.BackgroundTransparency=1
 
-local search=btn(controls,"PROCURAR",UDim2.new(.58,-3,1,0),UDim2.new(),Color3.fromRGB(190,105,10))
-local stop=btn(controls,"PARAR",UDim2.new(.42,-3,1,0),UDim2.new(.58,3,0,0),Color3.fromRGB(170,40,20))
+local search=btn(
+	controls,"PROCURAR",
+	UDim2.new(.58,-3,1,0),UDim2.new(),
+	Color3.fromRGB(190,105,10)
+)
 
+local stop=btn(
+	controls,"PARAR",
+	UDim2.new(.42,-3,1,0),UDim2.new(.58,3,0,0),
+	Color3.fromRGB(170,40,20)
+)
+
+-- LISTA DE LEAF
 local leafList=new("ScrollingFrame",{
 	Parent=leafBody,
 	Size=UDim2.new(1,0,0,100),
@@ -278,11 +290,13 @@ end
 
 local function refreshLeaves()
 	for _,child in ipairs(leafList:GetChildren()) do
-		if child:IsA("Frame") then child:Destroy() end
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
 	end
 
 	local leaves=getLeaves()
-	leafCount.Text="Leaf no mapa: "..#leaves
+	leafCount.Text="Quantas Leaf no mapa: "..#leaves
 
 	for i,leaf in ipairs(leaves) do
 		local row=Instance.new("Frame",leafList)
@@ -291,7 +305,7 @@ local function refreshLeaves()
 		row.BorderSizePixel=0
 		row.LayoutOrder=i
 
-		local label=new("TextLabel",{
+		new("TextLabel",{
 			Parent=row,
 			Size=UDim2.new(1,-65,1,0),
 			Position=UDim2.fromOffset(5,0),
@@ -323,7 +337,10 @@ leafToggle.MouseButton1Click:Connect(function()
 	leafBody.Visible=not leafBody.Visible
 	leafToggle.Text="LEAF"..(leafBody.Visible and "  −" or "  +")
 	leafBody.Size=leafBody.Visible and UDim2.new(1,0,0,190) or UDim2.new(1,0,0,0)
-	leafDrawer.Size=UDim2.new(1,0,0,leafBody.Visible and 232 or 34)
+	leafDrawer.Size=UDim2.new(1,0,0,232)
+	if not leafBody.Visible then
+		leafDrawer.Size=UDim2.new(1,0,0,34)
+	end
 end)
 
 search.MouseButton1Click:Connect(refreshLeaves)
